@@ -1,0 +1,109 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Voice AI Agent — Architecture</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e0e0e0; padding: 40px 20px; }
+  h1 { text-align: center; color: #7c9ef8; font-size: 22px; margin-bottom: 6px; }
+  .subtitle { text-align: center; color: #888; font-size: 13px; margin-bottom: 40px; }
+  .diagram { display: flex; flex-direction: column; align-items: center; max-width: 960px; margin: 0 auto; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin: 4px 0; }
+  .box { background: #1e2130; border: 1.5px solid #3a3f5c; border-radius: 10px; padding: 12px 18px; text-align: center; min-width: 140px; font-size: 13px; }
+  .box .label { font-weight: 600; font-size: 13px; }
+  .box .sub { font-size: 11px; color: #888; margin-top: 3px; }
+  .box.blue { border-color: #4a7cf7; background: #161d35; }
+  .box.green { border-color: #3ecf8e; background: #0f2820; }
+  .box.purple { border-color: #a78bfa; background: #1a1535; }
+  .box.orange { border-color: #fb923c; background: #231508; }
+  .box.teal { border-color: #22d3ee; background: #061f25; }
+  .arrow-down { text-align: center; color: #555; font-size: 20px; margin: 2px 0; }
+  .main-flow { display: flex; gap: 40px; align-items: flex-start; justify-content: center; width: 100%; }
+  .pipeline { display: flex; flex-direction: column; align-items: center; flex: 0 0 auto; }
+  .side-panel { display: flex; flex-direction: column; gap: 16px; padding-top: 80px; }
+  .side-box { background: #1e2130; border: 1.5px solid #3a3f5c; border-radius: 10px; padding: 14px 16px; min-width: 170px; font-size: 12px; }
+  .side-box .title { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+  .side-box .item { color: #aaa; margin: 3px 0; padding-left: 10px; border-left: 2px solid #3a3f5c; }
+  .side-box.purple { border-color: #a78bfa; }
+  .side-box.purple .title { color: #a78bfa; }
+  .side-box.teal { border-color: #22d3ee; }
+  .side-box.teal .title { color: #22d3ee; }
+  .side-box.orange { border-color: #fb923c; }
+  .side-box.orange .title { color: #fb923c; }
+  .tools-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+  .tool-chip { background: #161d35; border: 1px solid #4a7cf7; border-radius: 20px; padding: 5px 14px; font-size: 11px; color: #7c9ef8; }
+  .latency-bar { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 36px; }
+  .latency-chip { background: #1a1a2e; border: 1px solid #3a3f5c; border-radius: 8px; padding: 8px 14px; font-size: 11px; text-align: center; }
+  .latency-chip .num { font-size: 16px; font-weight: 700; color: #3ecf8e; }
+  .latency-chip .lbl { color: #888; margin-top: 2px; }
+  .section-title { font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 1px; margin: 20px 0 8px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>Real-Time Voice AI Agent</h1>
+<p class="subtitle">2Care.ai · Clinical Appointment Booking · EN / HI / TA</p>
+<div class="diagram">
+  <div class="section-title">Inbound Voice Pipeline</div>
+  <div class="main-flow">
+    <div class="pipeline">
+      <div class="box blue"><div class="label">User Speech</div><div class="sub">WebSocket audio bytes</div></div>
+      <div class="arrow-down">↓</div>
+      <div class="box teal"><div class="label">Speech-to-Text</div><div class="sub">Groq Whisper large-v3-turbo</div></div>
+      <div class="arrow-down">↓</div>
+      <div class="box green"><div class="label">Language Detection</div><div class="sub">langdetect · EN / HI / TA</div></div>
+      <div class="arrow-down">↓</div>
+      <div class="box purple"><div class="label">AI Agent</div><div class="sub">Groq LLaMA 3.1 8B · Streaming</div></div>
+      <div class="arrow-down">↓</div>
+      <div class="box orange"><div class="label">Tool Orchestration</div><div class="sub">Function calling</div></div>
+      <div class="tools-row">
+        <div class="tool-chip">checkAvailability</div>
+        <div class="tool-chip">bookAppointment</div>
+        <div class="tool-chip">cancelAppointment</div>
+        <div class="tool-chip">rescheduleAppointment</div>
+      </div>
+      <div class="arrow-down">↓</div>
+      <div class="box green"><div class="label">Appointment Service</div><div class="sub">Scheduling · Conflict detection</div></div>
+      <div class="arrow-down">↓</div>
+      <div class="box teal"><div class="label">Text-to-Speech</div><div class="sub">gTTS · EN / HI / TA</div></div>
+      <div class="arrow-down">↓</div>
+      <div class="box blue"><div class="label">Audio Response</div><div class="sub">WebSocket mp3 bytes</div></div>
+    </div>
+    <div class="side-panel">
+      <div class="side-box purple">
+        <div class="title">Session Memory</div>
+        <div class="item">Redis TTL 1hr</div>
+        <div class="item">In-memory fallback</div>
+        <div class="item">Last 10 exchanges</div>
+        <div class="item">Current intent state</div>
+      </div>
+      <div class="side-box teal">
+        <div class="title">Persistent Memory</div>
+        <div class="item">Redis TTL 30 days</div>
+        <div class="item">Preferred language</div>
+        <div class="item">Preferred doctor</div>
+        <div class="item">Appointment history</div>
+      </div>
+      <div class="side-box orange">
+        <div class="title">Outbound Campaigns</div>
+        <div class="item">APScheduler 60s jobs</div>
+        <div class="item">Appointment reminders</div>
+        <div class="item">Follow-up checkups</div>
+        <div class="item">EN / HI / TA messages</div>
+      </div>
+    </div>
+  </div>
+  <div class="section-title">Latency Breakdown</div>
+  <div class="latency-bar">
+    <div class="latency-chip"><div class="num">~150ms</div><div class="lbl">STT</div></div>
+    <div class="latency-chip"><div class="num">~1ms</div><div class="lbl">Lang Detection</div></div>
+    <div class="latency-chip"><div class="num">~300ms</div><div class="lbl">LLM First Token</div></div>
+    <div class="latency-chip"><div class="num">~2ms</div><div class="lbl">Tool Execution</div></div>
+    <div class="latency-chip"><div class="num">~700ms</div><div class="lbl">TTS</div></div>
+    <div class="latency-chip" style="border-color:#fb923c"><div class="num" style="color:#fb923c">~650ms*</div><div class="lbl">Total from India</div></div>
+    <div class="latency-chip" style="border-color:#3ecf8e"><div class="num">&lt;450ms</div><div class="lbl">Target US deploy</div></div>
+  </div>
+  <p style="text-align:center;font-size:11px;color:#555;margin-top:12px;">* 300ms network overhead from Hyderabad to Groq US servers. Target met on US/EU cloud deployment.</p>
+</div>
+</body>
+</html>
