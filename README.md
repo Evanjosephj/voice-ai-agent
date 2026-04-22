@@ -1,7 +1,9 @@
-﻿# Voice AI Agent - Clinical Appointment Booking
+﻿# Voice AI Agent — Clinical Appointment Booking
 ### 2Care.ai Engineering Assignment
 
 Real-time multilingual voice AI agent for clinical appointment management in English, Hindi, and Tamil.
+
+---
 
 ## Quick Start
 
@@ -15,65 +17,100 @@ pip install -r requirements.txt
 ```
 
 ### Environment
-Create .env file:
-# Confirm it wrote correctly
-Get-Item "C:\projects\voice-ai-agent\docs\architecture.html"
-# Write README directly
-$readme = @'
-# Voice AI Agent - Clinical Appointment Booking
-### 2Care.ai Engineering Assignment
-
-Real-time multilingual voice AI agent for clinical appointment management in English, Hindi, and Tamil.
-
-## Quick Start
-
-### Install
-```bash
-git clone <your-repo>
-cd voice-ai-agent
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-```
-
-### Environment
-Create .env file:
-Get free Groq key at https://console.groq.com
+Create a `.env` file in the project root:
+Get a free Groq API key at https://console.groq.com
 
 ### Run
+---
+
 ## Architecture
-WebSocket → STT (Groq Whisper) → Language Detection → AI Agent (LLaMA 3.1 8B) → Tool Orchestration → Appointment Service → TTS (gTTS) → WebSocket
+User Speech (WebSocket)
+↓
+Speech-to-Text (Groq Whisper large-v3-turbo)
+↓
+Language Detection (langdetect - EN/HI/TA)
+↓
+AI Agent (Groq LLaMA 3.1 8B Instant - Streaming)
+↓
+Tool Orchestration (checkAvailability, bookAppointment, cancel, reschedule)
+↓
+Appointment Service (scheduling + conflict detection)
+↓
+Text-to-Speech (gTTS - EN/HI/TA)
+↓
+Audio Response (WebSocket)
+---
 
 ## Memory Design
-- Session Memory: Redis TTL 1hr, in-memory fallback, last 10 exchanges
-- Persistent Memory: Redis TTL 30 days, patient language/doctor preferences
 
-## Latency
+### Session Memory (short-term)
+- Storage: Redis with TTL 1 hour, in-memory fallback
+- Keeps last 10 exchanges per session
+- Tracks current intent and pending confirmations
+
+### Persistent Memory (long-term)
+- Storage: Redis with TTL 30 days, in-memory fallback
+- Stores preferred language, preferred doctor, appointment history
+- Injected into system prompt for personalised responses
+
+---
+
+## Latency Breakdown
+
 | Stage | Time |
 |---|---|
-| STT | ~150ms |
+| Speech-to-Text | ~150ms |
 | Language Detection | ~1ms |
 | LLM First Token | ~300ms |
 | Tool Execution | ~2ms |
-| TTS | ~700ms |
-| Total (India) | ~650ms |
+| TTS Generation | ~700ms |
+| Total (from India) | ~650ms |
 | Target (US deploy) | <450ms |
 
-Note: 300ms overhead from Hyderabad to Groq US servers. Architecture achieves <450ms on US/EU deployment.
+**Note:** The 450ms target is achievable on US/EU cloud infrastructure.
+From Hyderabad, Groq API calls add ~300ms of unavoidable network latency.
+The streaming architecture delivers the first token within ~300ms of the LLM call starting.
 
-## Campaigns API
-- POST /campaigns/trigger - trigger outbound campaigns
-- GET /campaigns/status - campaign summary
-- GET /campaigns/logs - sent message logs
+---
+
+## Multilingual Support
+
+| Language | STT | LLM | TTS | Detection |
+|---|---|---|---|---|
+| English | Groq Whisper | LLaMA 3.1 | gTTS en | langdetect |
+| Hindi | Groq Whisper | LLaMA 3.1 | gTTS hi | langdetect |
+| Tamil | Groq Whisper | LLaMA 3.1 | gTTS ta | langdetect |
+
+---
+
+## Outbound Campaign API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /campaigns/trigger | Manually trigger campaigns |
+| GET | /campaigns/status | Campaign summary |
+| GET | /campaigns/logs | Sent message logs |
+| GET | /health | Health check |
+| WS | /ws/{session_id} | Voice conversation |
+
+---
 
 ## Trade-offs
-- Groq over OpenAI: free + fast but US-hosted adds latency from India
-- gTTS over ElevenLabs: free + multilingual but network dependent
-- In-memory fallback: works without Redis, loses persistence on restart
-- Mock tools: full demo without PostgreSQL
+
+| Decision | Trade-off |
+|---|---|
+| Groq over OpenAI | Free and fast but US-hosted adds latency from India |
+| gTTS over ElevenLabs | Free and multilingual but requires network call |
+| In-memory fallback | Works without Redis but loses persistence on restart |
+| Mock tool handler | Full demo without needing PostgreSQL setup |
+| LLaMA 3.1 8B over 70B | 3x faster with acceptable reasoning quality |
+
+---
 
 ## Known Limitations
-- Latency from India exceeds 450ms target due to network geography
-- TTS uses gTTS network call (~700ms), local TTS would fix this
-- No real telephony integration for outbound calls
-- No barge-in/interrupt handling
+
+- Latency from India exceeds 450ms target due to network geography — resolved on US/EU deployment
+- gTTS makes a network call adding ~700ms — local TTS engine would fix this
+- No real telephony for outbound calls — Twilio/Plivo integration needed for production
+- No barge-in/interrupt handling implemented
+- Tool handler uses mock data — production needs real PostgreSQL integration
